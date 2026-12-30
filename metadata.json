@@ -1,0 +1,6 @@
+{
+  "name": "Orbital Relay",
+  "description": "A local-ready 3D AI agent orchestration studio for designing, routing, and running dynamic multi-agent workflows across LLM providers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
