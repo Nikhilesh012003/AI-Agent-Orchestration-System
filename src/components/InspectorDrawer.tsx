@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  Wrench,
   X,
 } from 'lucide-react';
 import { formatCostUsd } from '../lib/pricing';
@@ -22,6 +23,7 @@ import type {
   LocalSkillItem,
   ModulesStatus,
   NodeType,
+  PonytailLevel,
   ProviderDescriptor,
   ProviderId,
   RedmineStatus,
@@ -74,6 +76,11 @@ interface InspectorDrawerProps {
   onDeleteEdge: (edgeId: string) => void;
   onToggleLocalOnly: (value: boolean) => void;
   onToggleAutoRedact: (value: boolean) => void;
+  ponytailLevel: PonytailLevel;
+  defaultSkillIds: string[];
+  onChangePonytailLevel: (level: PonytailLevel) => void;
+  onToggleDefaultSkill: (skillId: string) => void;
+  onOpenWorkbench: () => void;
   onRefreshSkills: () => void;
   onSpawnNodeFromSkill: (skill: LocalSkillItem) => void;
   onSelectRun: (run: WorkflowRun) => void;
@@ -137,6 +144,11 @@ export function InspectorDrawer({
   onDeleteEdge,
   onToggleLocalOnly,
   onToggleAutoRedact,
+  ponytailLevel,
+  defaultSkillIds,
+  onChangePonytailLevel,
+  onToggleDefaultSkill,
+  onOpenWorkbench,
   onRefreshSkills,
   onSpawnNodeFromSkill,
   onSelectRun,
@@ -670,20 +682,30 @@ export function InspectorDrawer({
                 )}
 
                 {nodeState.output && (node.type === 'output' || node.type === 'approval') && (
-                  <ApprovedActionsPanel
-                    key={`${node.id}:${nodeState.endedAt || 'live'}:${activeTicketContext?.ticketId || 'none'}`}
-                    defaultText={nodeState.output}
-                    redmineStatus={redmineStatus}
-                    repoStatus={repoStatus}
-                    modules={modulesStatus.modules}
-                    docsDirLabel={modulesStatus.docsDirLabel}
-                    autoRedactOutbound={autoRedactOutbound}
-                    defaultTicketId={activeTicketContext?.ticketId}
-                    defaultModuleId={activeTicketContext?.moduleId}
-                    defaultTrack={activeTicketContext?.track}
-                    defaultTitle={activeTicketContext?.title}
-                    onDocSaved={onDocSaved}
-                  />
+                  <>
+                    <button
+                      type="button"
+                      onClick={onOpenWorkbench}
+                      className="ui-btn-outline flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer"
+                    >
+                      <Wrench className="h-3.5 w-3.5" />
+                      <span>Open Full Plan &amp; Patch in Workbench</span>
+                    </button>
+                    <ApprovedActionsPanel
+                      key={`${node.id}:${nodeState.endedAt || 'live'}:${activeTicketContext?.ticketId || 'none'}`}
+                      defaultText={nodeState.output}
+                      redmineStatus={redmineStatus}
+                      repoStatus={repoStatus}
+                      modules={modulesStatus.modules}
+                      docsDirLabel={modulesStatus.docsDirLabel}
+                      autoRedactOutbound={autoRedactOutbound}
+                      defaultTicketId={activeTicketContext?.ticketId}
+                      defaultModuleId={activeTicketContext?.moduleId}
+                      defaultTrack={activeTicketContext?.track}
+                      defaultTitle={activeTicketContext?.title}
+                      onDocSaved={onDocSaved}
+                    />
+                  </>
                 )}
               </div>
             )}
@@ -851,6 +873,35 @@ export function InspectorDrawer({
                   </span>
                 </span>
               </label>
+            </div>
+
+            <div className="ui-subtle space-y-2 rounded-lg border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--ui-text-primary)]">
+                  Session Defaults (Every Run)
+                </span>
+                <span className="font-mono text-[10px] text-[var(--ui-text-faint)]">
+                  {defaultSkillIds.length} pinned
+                </span>
+              </div>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-medium text-[var(--ui-text-muted)]">
+                  Ponytail Discipline Mode
+                </span>
+                <select
+                  value={ponytailLevel}
+                  onChange={(e) => onChangePonytailLevel(e.target.value as PonytailLevel)}
+                  className="ui-input w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none cursor-pointer"
+                >
+                  <option value="ultra">Ultra (smallest diff, strict YAGNI)</option>
+                  <option value="full">Full (minimal surgical diffs)</option>
+                  <option value="lite">Lite (pragmatic &amp; focused)</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+              <p className="text-[10.5px] text-[var(--ui-text-faint)]">
+                Automatically injected into every workflow execution, Workbench plan, and patch draft.
+              </p>
             </div>
 
             <p className="text-xs leading-relaxed text-[var(--ui-text-muted)]">
@@ -1119,6 +1170,15 @@ export function InspectorDrawer({
                             <p className="line-clamp-2 text-[11px] text-[var(--ui-text-muted)]">
                               {sk.description}
                             </p>
+                            <label className="flex cursor-pointer items-center gap-1.5 text-[10.5px] text-[var(--ui-text-secondary)]">
+                              <input
+                                type="checkbox"
+                                checked={defaultSkillIds.includes(sk.id)}
+                                onChange={() => onToggleDefaultSkill(sk.id)}
+                                className="accent-blue-600"
+                              />
+                              <span>Pin as session default (apply to every run &amp; plan)</span>
+                            </label>
                             {sk.requiresApprovalHint && (
                               <p className="text-[10.5px] font-medium text-[var(--ui-warn-text)]">
                                 Tip: Spawns with human approval gate enabled.

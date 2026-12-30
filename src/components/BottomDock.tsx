@@ -14,6 +14,7 @@ import {
   Sparkles,
   Ticket,
   Undo2,
+  Wrench,
 } from 'lucide-react';
 import type { CameraPreset, NodeType, Workflow } from '../types/workflow';
 
@@ -36,6 +37,7 @@ interface BottomDockProps {
   onOpenProviders: () => void;
   onOpenSkills: () => void;
   onOpenTickets: () => void;
+  onOpenWorkbench: () => void;
   onOpenHistory: () => void;
   onOpenBackups: () => void;
   onUndo: () => void;
@@ -69,6 +71,7 @@ export function BottomDock({
   onOpenProviders,
   onOpenSkills,
   onOpenTickets,
+  onOpenWorkbench,
   onOpenHistory,
   onOpenBackups,
   onUndo,
@@ -78,12 +81,9 @@ export function BottomDock({
 
   return (
     <div
-      className="fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center transition-transform duration-200 ease-out"
+      className="pointer-events-none fixed inset-x-0 bottom-5 z-20 flex flex-col items-center px-3 transition-transform duration-200 ease-out"
       style={{
-        transform: collapsed
-          ? 'translate(-50%, calc(100% - 34px))'
-          : 'translate(-50%, 0)',
-        maxWidth: 'min(1060px, 96vw)',
+        transform: collapsed ? 'translateY(calc(100% - 34px))' : 'translateY(0)',
       }}
     >
       <button
@@ -93,7 +93,7 @@ export function BottomDock({
           setCamOpen(false);
           onToggleCollapse();
         }}
-        className="ui-bar-chip mb-1.5 flex items-center gap-1.5 rounded-t-md border px-3 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+        className="pointer-events-auto ui-bar-chip mb-1.5 flex items-center gap-1.5 rounded-t-md border px-3 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         aria-label={collapsed ? 'Show Controls' : 'Hide Controls'}
       >
         {collapsed ? (
@@ -109,7 +109,7 @@ export function BottomDock({
         )}
       </button>
 
-      <div className="ui-bar relative flex flex-nowrap items-center gap-1.5 rounded-xl border p-1.5">
+      <div className="pointer-events-auto ui-bar relative flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border p-1.5">
         {/* Workflow switcher */}
         <select
           aria-label="Select workflow"
@@ -117,7 +117,7 @@ export function BottomDock({
           value={activeWorkflowId}
           onChange={(e) => onSelectWorkflow(e.target.value)}
           disabled={isRunning}
-          className="ui-input h-9 max-w-[190px] rounded-lg border px-2.5 text-xs font-medium outline-none disabled:opacity-60 cursor-pointer"
+          className="ui-input h-8.5 w-[140px] sm:w-[175px] rounded-lg border px-2 text-xs font-medium outline-none disabled:opacity-60 cursor-pointer"
         >
           {workflows.map((wf) => (
             <option key={wf.id} value={wf.id}>
@@ -126,7 +126,7 @@ export function BottomDock({
           ))}
         </select>
 
-        <div className="mx-0.5 h-5 w-px bg-[var(--ui-divider)]" aria-hidden="true" />
+        <div className="mx-0.5 hidden h-5 w-px bg-[var(--ui-divider)] md:block" aria-hidden="true" />
 
         {/* Add node */}
         <div className="relative">
@@ -138,13 +138,14 @@ export function BottomDock({
               setCamOpen(false);
             }}
             disabled={isRunning}
-            className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            title="Add node"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>Add Node</span>
+            <span className="hidden sm:inline">Add Node</span>
           </button>
           {addOpen && (
-            <div className="ui-menu absolute bottom-11 left-0 min-w-[168px] rounded-lg border p-1">
+            <div className="ui-menu absolute bottom-11 left-1/2 z-30 min-w-[168px] -translate-x-1/2 rounded-lg border p-1">
               {NODE_TYPE_ITEMS.map((item) => (
                 <button
                   key={item.type}
@@ -168,25 +169,26 @@ export function BottomDock({
           data-tour="connect-btn"
           onClick={onToggleConnect}
           disabled={isRunning}
-          className={`flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
+          className={`flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
             connectMode
               ? 'bg-amber-600 text-white'
               : 'ui-btn-ghost'
           }`}
+          title="Connect nodes"
         >
           <GitBranch className="h-3.5 w-3.5" />
-          <span>Connect</span>
+          <span className="hidden sm:inline">Connect</span>
         </button>
 
         {/* Auto Arrange */}
         <button
           type="button"
           onClick={onAutoArrange}
-          className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="Auto arrange workflow layout"
         >
           <LayoutGrid className="h-3.5 w-3.5" />
-          <span>Arrange</span>
+          <span className="hidden sm:inline">Arrange</span>
         </button>
 
         {/* Generate workflow */}
@@ -195,14 +197,14 @@ export function BottomDock({
           data-tour="generate-btn"
           onClick={onOpenGenerate}
           disabled={isRunning}
-          className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="Generate workflow graph from goal"
         >
           <Sparkles className="h-3.5 w-3.5" />
-          <span>Generate</span>
+          <span className="hidden sm:inline">Generate</span>
         </button>
 
-        <div className="mx-0.5 h-5 w-px bg-[var(--ui-divider)]" aria-hidden="true" />
+        <div className="mx-0.5 hidden h-5 w-px bg-[var(--ui-divider)] lg:block" aria-hidden="true" />
 
         {/* Camera menu */}
         <div className="relative">
@@ -212,13 +214,14 @@ export function BottomDock({
               setCamOpen((v) => !v);
               setAddOpen(false);
             }}
-            className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            title="Camera presets"
           >
             <Camera className="h-3.5 w-3.5" />
-            <span>View</span>
+            <span className="hidden sm:inline">View</span>
           </button>
           {camOpen && (
-            <div className="ui-menu absolute bottom-11 left-0 min-w-[140px] rounded-lg border p-1">
+            <div className="ui-menu absolute bottom-11 left-1/2 z-30 min-w-[140px] -translate-x-1/2 rounded-lg border p-1">
               {(['overview', 'top', 'front', 'focus'] as CameraPreset[]).map((preset) => (
                 <button
                   key={preset}
@@ -242,11 +245,11 @@ export function BottomDock({
           type="button"
           data-tour="map-btn"
           onClick={onOpenMap}
-          className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="Toggle 2D workflow map beside the 3D studio"
         >
           <MapIcon className="h-3.5 w-3.5" />
-          <span>Map</span>
+          <span className="hidden sm:inline">Map</span>
         </button>
 
         {/* Providers & Skills */}
@@ -254,58 +257,68 @@ export function BottomDock({
           type="button"
           data-tour="models-btn"
           onClick={onOpenProviders}
-          className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="Server-configured LLM providers"
         >
           <Cpu className="h-3.5 w-3.5" />
-          <span>Models</span>
+          <span className="hidden sm:inline">Models</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenSkills}
-          className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="Local AGENTS.md and read-only skills"
         >
           <FileCode2 className="h-3.5 w-3.5" />
-          <span>Skills</span>
+          <span className="hidden sm:inline">Skills</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenTickets}
-          className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="Browse assigned Redmine tickets, choose module/track, and view saved MD docs"
         >
           <Ticket className="h-3.5 w-3.5" />
-          <span>Tickets</span>
+          <span className="hidden sm:inline">Tickets</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenWorkbench}
+          className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          title="Open Engineering Workbench: repo search, ponytail rules, plan review, diffs & patches"
+        >
+          <Wrench className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Workbench</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenHistory}
-          className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="Run history and traces"
         >
           <History className="h-3.5 w-3.5" />
-          <span>Runs</span>
+          <span className="hidden sm:inline">Runs</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenBackups}
-          className="ui-btn-ghost flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="ui-btn-ghost flex h-8.5 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="Backups and import/export"
         >
           <ShieldCheck className="h-3.5 w-3.5" />
-          <span>Backups</span>
+          <span className="hidden sm:inline">Backups</span>
         </button>
 
         <button
           type="button"
           onClick={onUndo}
           disabled={!canUndo || isRunning}
-          className="ui-btn-ghost flex h-9 w-9 items-center justify-center rounded-lg disabled:opacity-35 shrink-0 cursor-pointer transition-colors"
+          className="ui-btn-ghost flex h-8.5 w-8.5 items-center justify-center rounded-lg disabled:opacity-35 shrink-0 cursor-pointer transition-colors"
           aria-label="Undo last edit"
           title="Undo last edit"
         >

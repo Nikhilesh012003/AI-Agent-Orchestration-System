@@ -40,6 +40,7 @@ export interface NodeRig {
   type: NodeType;
   group: THREE.Group;
   coreGroup: THREE.Group;
+  counterRings: Array<{ mesh: THREE.Object3D; dir: 1 | -1; speedMul: number }>;
   statusRingMat: THREE.MeshStandardMaterial;
   selectionRing: THREE.Mesh;
   labelMat: THREE.MeshStandardMaterial;
@@ -141,8 +142,12 @@ function buildCoreSculpture(
   type: NodeType,
   accentMat: THREE.MeshStandardMaterial,
   shared: SharedNodeMaterials,
-): THREE.Group {
+): {
+  core: THREE.Group;
+  counterRings: Array<{ mesh: THREE.Object3D; dir: 1 | -1; speedMul: number }>;
+} {
   const core = new THREE.Group();
+  const counterRings: Array<{ mesh: THREE.Object3D; dir: 1 | -1; speedMul: number }> = [];
 
   if (type === 'input') {
     const profile = [
@@ -165,10 +170,12 @@ function buildCoreSculpture(
     const outerGimbal = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.032, 14, 36), shared.brushedMetal);
     outerGimbal.rotation.y = Math.PI / 4;
     core.add(outerGimbal);
+    counterRings.push({ mesh: outerGimbal, dir: -1, speedMul: 1.0 });
 
     const innerGimbal = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.026, 12, 32), shared.darkGroove);
     innerGimbal.rotation.x = Math.PI / 2.6;
     core.add(innerGimbal);
+    counterRings.push({ mesh: innerGimbal, dir: 1, speedMul: 1.55 });
 
     const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), accentMat);
     prism.castShadow = true;
@@ -178,11 +185,13 @@ function buildCoreSculpture(
     const archA = new THREE.Mesh(archGeo, shared.brushedMetal);
     archA.rotation.z = Math.PI * 0.22;
     core.add(archA);
+    counterRings.push({ mesh: archA, dir: -1, speedMul: 1.1 });
 
     const archB = new THREE.Mesh(archGeo, shared.brushedMetal);
     archB.rotation.y = Math.PI / 2;
     archB.rotation.z = Math.PI * 0.22;
     core.add(archB);
+    counterRings.push({ mesh: archB, dir: 1, speedMul: 1.45 });
 
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.09, 28), accentMat);
     disc.castShadow = true;
@@ -242,11 +251,13 @@ function buildCoreSculpture(
     r1.rotation.x = Math.PI / 2;
     r1.position.y = 0.14;
     core.add(r1);
+    counterRings.push({ mesh: r1, dir: -1, speedMul: 1.0 });
 
     const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.028, 12, 32), shared.darkGroove);
     r2.rotation.x = Math.PI / 2.2;
     r2.position.y = -0.02;
     core.add(r2);
+    counterRings.push({ mesh: r2, dir: 1, speedMul: 1.45 });
 
     const r3 = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.024, 12, 28), shared.brushedMetal);
     r3.rotation.x = Math.PI / 2;
@@ -254,7 +265,7 @@ function buildCoreSculpture(
     core.add(r3);
   }
 
-  return core;
+  return { core, counterRings };
 }
 
 export function buildNodeRig(
@@ -363,7 +374,7 @@ export function buildNodeRig(
   group.add(statusRing);
 
   // 7. Role-specific inner core sculpture
-  const coreGroup = buildCoreSculpture(node.type, accentMat, shared);
+  const { core: coreGroup, counterRings } = buildCoreSculpture(node.type, accentMat, shared);
   coreGroup.position.y = 1.18;
   group.add(coreGroup);
 
@@ -471,6 +482,7 @@ export function buildNodeRig(
     type: node.type,
     group,
     coreGroup,
+    counterRings,
     statusRingMat,
     selectionRing,
     labelMat,

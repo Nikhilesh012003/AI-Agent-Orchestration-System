@@ -166,6 +166,12 @@ export class OrbitalScene {
   private customStageTex: THREE.CanvasTexture | null = null;
   private trimMat!: THREE.MeshStandardMaterial;
   private outerRailMat!: THREE.MeshStandardMaterial;
+  private orbitArcMat!: THREE.MeshStandardMaterial;
+  private orbitArcs: Array<{
+    group: THREE.Group;
+    dir: 1 | -1; // -1 = clockwise viewed from top, +1 = counter-clockwise
+    speed: number;
+  }> = [];
 
   private frameId = 0;
   private lastTime = 0;
@@ -364,6 +370,44 @@ export class OrbitalScene {
     outerRail.rotation.x = Math.PI / 2;
     outerRail.position.y = 1.4;
     this.scene.add(outerRail);
+
+    // Three sleek minimalist open-arc metallic rings aligned with the existing floor circles
+    // (pure thin arcs, zero clock markings) gliding CW -> CCW -> CW beneath the standing nodes
+    this.orbitArcMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.28,
+      metalness: 0.82,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+    });
+
+    const arcSpecs: Array<{
+      radius: number;
+      tube: number;
+      arcs: number;
+      span: number;
+      dir: 1 | -1;
+      speed: number;
+    }> = [
+      { radius: 14.05, tube: 0.032, arcs: 2, span: Math.PI * 0.72, dir: -1, speed: 0.11 }, // outer: clockwise
+      { radius: 9.55, tube: 0.026, arcs: 2, span: Math.PI * 0.68, dir: 1, speed: 0.15 },   // middle: counter-clockwise
+      { radius: 4.85, tube: 0.022, arcs: 1, span: Math.PI * 1.32, dir: -1, speed: 0.2 },   // inner: clockwise
+    ];
+
+    for (const spec of arcSpecs) {
+      const grp = new THREE.Group();
+      grp.position.y = 0.012;
+      const geo = new THREE.TorusGeometry(spec.radius, spec.tube, 8, 96, spec.span);
+      for (let i = 0; i < spec.arcs; i += 1) {
+        const mesh = new THREE.Mesh(geo, this.orbitArcMat);
+        mesh.rotation.x = Math.PI / 2;
+        mesh.rotation.z = (i / spec.arcs) * Math.PI * 2;
+        grp.add(mesh);
+      }
+      this.scene.add(grp);
+      this.orbitArcs.push({ group: grp, dir: spec.dir, speed: spec.speed });
+    }
   }
 
   public setTheme(themeId: ThemeId): void {
@@ -381,6 +425,14 @@ export class OrbitalScene {
     this.outerFloorMat.color.setHex(s.outerFloor);
     this.trimMat.color.setHex(s.trimColor);
     this.outerRailMat.color.setHex(s.outerRailColor);
+    const arcAccent: Record<ThemeId, number> = {
+      orbital: 0x475569,
+      sandstone: 0x7c5c3e,
+      obsidian: 0x60a5fa,
+      cobalt: 0x38bdf8,
+    };
+    this.orbitArcMat.color.setHex(arcAccent[themeId] ?? 0x475569);
+    this.orbitArcMat.opacity = themeId === 'obsidian' || themeId === 'cobalt' ? 0.56 : 0.44;
 
     this.sharedNodeMats.ceramic.color.setHex(s.ceramicColor);
     this.sharedNodeMats.darkGroove.color.setHex(s.darkGrooveColor);
@@ -922,6 +974,11 @@ export class OrbitalScene {
     this.lastTime = now;
     this.elapsed += dt;
 
+    // 0. Smooth alternating CW / CCW glide for the minimal orbital arc rings
+    for (const arc of this.orbitArcs) {
+      arc.group.rotation.y += arc.dir * arc.speed * dt;
+    }
+
     // 1. Smoothly damp node movements & idle rotor motion
     const dampFactor = 1 - Math.exp(-8.5 * dt);
     for (const rig of this.nodeRigs.values()) {
@@ -937,6 +994,9 @@ export class OrbitalScene {
       const status = this.currentRun?.nodeStates[rig.id]?.status || 'idle';
       const spinSpeed = status === 'running' ? 1.85 : status === 'completed' ? 0.35 : 0.22;
       rig.coreGroup.rotation.y += spinSpeed * dt;
+      for (const ring of rig.counterRings) {
+        ring.mesh.rotation.y += ring.dir * spinSpeed * ring.speedMul * dt;
+      }
       rig.coreGroup.position.y = 1.18 + Math.sin(this.elapsed * (status === 'running' ? 3.0 : 1.1) + rig.targetPos.x) * (status === 'running' ? 0.045 : 0.018);
 
       // Arrival ripple animation
@@ -1073,6 +1133,17 @@ export class OrbitalScene {
       this.customStageTex.dispose();
       this.customStageTex = null;
     }
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    for (const arc of this.orbitArcs) {
+      arc.group.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && !disposedGeos.has(obj.geometry)) {
+          disposedGeos.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+      });
+    }
+    this.orbitArcs = [];
+    this.orbitArcMat?.dispose();
     this.textures.dispose();
     this.sharedNodeMats.dispose();
     this.controls.dispose();

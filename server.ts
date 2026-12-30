@@ -34,7 +34,14 @@ import {
   getRepoStatus,
   listRepoFiles,
   readRepoFile,
+  searchRepoFiles,
 } from './server/repo.ts';
+import {
+  buildPonytailDirective,
+  draftFilePatch,
+  generateRepoAwarePlan,
+  normalizePonytailLevel,
+} from './server/workbench.ts';
 import {
   createRateLimiter,
   redactSecrets,
@@ -135,9 +142,13 @@ async function bootstrap(): Promise<void> {
       }
     }
 
+    const ponytailLevel = normalizePonytailLevel(body.ponytailLevel);
+    const ponytailDirective = buildPonytailDirective(ponytailLevel);
+
     const systemInstruction = [
       `You are "${roleName}", a specialized node inside an orchestrated multi-agent workflow.`,
       baseSystemPrompt || 'Complete the assigned step clearly, accurately, and concisely.',
+      ponytailDirective,
       skillContext
         ? `Apply the following attached read-only instructions/skills strictly as guidance context:\n${skillContext}`
         : '',
@@ -590,6 +601,83 @@ async function bootstrap(): Promise<void> {
         ? req.query.moduleId.trim()
         : null;
       res.json(readRepoFile(rel, moduleId));
+    } catch (err) {
+      res.status(400).json({ error: sanitizeErrorMessage(err) });
+    }
+  });
+
+  app.post('/api/repo/search', apiLimiter, (req, res) => {
+    const body = req.body as Record<string, unknown> | undefined;
+    try {
+      const query = typeof body?.query === 'string' ? body.query : '';
+      const moduleId = typeof body?.moduleId === 'string' && body.moduleId.trim()
+        ? body.moduleId.trim()
+        : null;
+      res.json({ hits: searchRepoFiles(query, moduleId) });
+    } catch (err) {
+      res.status(400).json({ error: sanitizeErrorMessage(err) });
+    }
+  });
+
+  app.post('/api/workbench/plan', execLimiter, async (req, res) => {
+    const body = req.body as Record<string, unknown> | undefined;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Invalid planning payload.' });
+      return;
+    }
+    try {
+      const localOnly =
+        body.localOnly === true || String(req.headers['x-orbital-local-only'] || '') === '1';
+      const result = await generateRepoAwarePlan({
+        brief: typeof body.brief === 'string' ? body.brief : '',
+        ticketId: typeof body.ticketId === 'string' ? body.ticketId : undefined,
+        track: typeof body.track === 'string' ? body.track : undefined,
+        moduleId: typeof body.moduleId === 'string' && body.moduleId.trim() ? body.moduleId.trim() : null,
+        moduleName: typeof body.moduleName === 'string' ? body.moduleName : undefined,
+        title: typeof body.title === 'string' ? body.title : undefined,
+        attachedPaths: Array.isArray(body.attachedPaths)
+          ? body.attachedPaths.filter((p): p is string => typeof p === 'string')
+          : [],
+        ponytailLevel: normalizePonytailLevel(body.ponytailLevel),
+        attachedSkillIds: Array.isArray(body.attachedSkillIds)
+          ? body.attachedSkillIds.filter((s): s is string => typeof s === 'string')
+          : [],
+        providerId: body.providerId,
+        modelId: typeof body.modelId === 'string' ? body.modelId : undefined,
+        localOnly,
+        autoRedactOutbound: body.autoRedactOutbound !== false,
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: sanitizeErrorMessage(err) });
+    }
+  });
+
+  app.post('/api/workbench/draft-file-patch', execLimiter, async (req, res) => {
+    const body = req.body as Record<string, unknown> | undefined;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Invalid patch drafting payload.' });
+      return;
+    }
+    try {
+      const localOnly =
+        body.localOnly === true || String(req.headers['x-orbital-local-only'] || '') === '1';
+      const result = await draftFilePatch({
+        relativePath: typeof body.relativePath === 'string' ? body.relativePath : '',
+        moduleId: typeof body.moduleId === 'string' && body.moduleId.trim() ? body.moduleId.trim() : null,
+        action: body.action === 'create' ? 'create' : 'modify',
+        planText: typeof body.planText === 'string' ? body.planText : '',
+        fileInstructions: typeof body.fileInstructions === 'string' ? body.fileInstructions : undefined,
+        ponytailLevel: normalizePonytailLevel(body.ponytailLevel),
+        attachedSkillIds: Array.isArray(body.attachedSkillIds)
+          ? body.attachedSkillIds.filter((s): s is string => typeof s === 'string')
+          : [],
+        providerId: body.providerId,
+        modelId: typeof body.modelId === 'string' ? body.modelId : undefined,
+        localOnly,
+        autoRedactOutbound: body.autoRedactOutbound !== false,
+      });
+      res.json(result);
     } catch (err) {
       res.status(400).json({ error: sanitizeErrorMessage(err) });
     }

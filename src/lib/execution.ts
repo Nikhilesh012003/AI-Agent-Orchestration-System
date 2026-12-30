@@ -2,6 +2,7 @@ import type {
   AgentNode,
   EdgeRunState,
   NodeRunState,
+  PonytailLevel,
   ProviderId,
   RunEvent,
   UsageMetrics,
@@ -15,6 +16,8 @@ export interface RunOptions {
   mode: 'live' | 'dry_run';
   localOnly: boolean;
   autoRedactOutbound: boolean;
+  ponytailLevel?: PonytailLevel;
+  defaultSkillIds?: string[];
   onUpdate: (run: WorkflowRun) => void;
   onPacket: (edgeId: string) => void;
   onAwaitApproval: (nodeId: string, draftOutput: string) => Promise<{ approved: boolean; editedOutput?: string }>;
@@ -175,7 +178,10 @@ async function streamNodeAttempt(
       nodeLabel: node.label,
       systemPrompt: node.systemPrompt,
       thinkingLevel: node.thinkingLevel,
-      attachedSkillIds: node.attachedSkillIds,
+      attachedSkillIds: Array.from(
+        new Set([...(options.defaultSkillIds || []), ...(node.attachedSkillIds || [])]),
+      ),
+      ponytailLevel: options.ponytailLevel || 'off',
       localOnly: options.localOnly,
       autoRedactOutbound: options.autoRedactOutbound,
       userInput,

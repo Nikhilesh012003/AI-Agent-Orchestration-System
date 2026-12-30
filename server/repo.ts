@@ -156,6 +156,82 @@ export function listRepoFiles(prefix = '', moduleId?: string | null): string[] {
   return results;
 }
 
+export interface RepoSearchHit {
+  relativePath: string;
+  line: number;
+  snippet: string;
+}
+
+const BINARY_EXT_RE = /\.(png|jpe?g|gif|webp|ico|pdf|zip|tar|gz|woff2?|ttf|eot|mp3|mp4|webm|exe|dll|so|dylib|sqlite|db)$/i;
+
+export function searchRepoFiles(
+  rawQuery: string,
+  moduleId?: string | null,
+  maxHits = 30,
+): RepoSearchHit[] {
+  const root = getActiveRepoRoot(moduleId);
+  if (!root) {
+    throw new Error(
+      moduleId
+        ? `Module repo "${moduleId}" is not available. Check ENABLE_LOCAL_REPO_ACCESS and .env.modules.`
+        : 'Local repository access is disabled. Enable ENABLE_LOCAL_REPO_ACCESS and LOCAL_REPO_ROOT in .env.',
+    );
+  }
+  const needle = rawQuery.trim().toLowerCase();
+  if (needle.length < 2) {
+    throw new Error('Search query must be at least 2 characters.');
+  }
+
+  const hits: RepoSearchHit[] = [];
+  let filesScanned = 0;
+
+  const walk = (dir: string, depth: number) => {
+    if (depth > 5 || hits.length >= maxHits || filesScanned >= 400) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (hits.length >= maxHits || filesScanned >= 400) break;
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        if (BLOCKED_DIRS.has(entry.name.toLowerCase())) continue;
+        walk(path.join(dir, entry.name), depth + 1);
+      } else if (entry.isFile()) {
+        if (isBlockedFileName(entry.name) || BINARY_EXT_RE.test(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        try {
+          const stat = fs.statSync(full);
+          if (stat.size <= 0 || stat.size > 150_000) continue;
+          filesScanned += 1;
+          const text = fs.readFileSync(full, 'utf8');
+          if (text.includes('\0')) continue;
+          const rel = path.relative(root, full).replace(/\\/g, '/');
+          const lines = text.split(/\r?\n/);
+          for (let i = 0; i < lines.length; i += 1) {
+            if (lines[i].toLowerCase().includes(needle)) {
+              hits.push({
+                relativePath: rel,
+                line: i + 1,
+                snippet: lines[i].trim().slice(0, 160),
+              });
+              if (hits.length >= maxHits) break;
+            }
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+  };
+
+  walk(root, 0);
+  return hits;
+}
+
 export function readRepoFile(
   relativePath: string,
   moduleId?: string | null,

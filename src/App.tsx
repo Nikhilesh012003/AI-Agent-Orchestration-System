@@ -13,6 +13,7 @@ import {
   TicketExplorerModal,
   type LoadedTicketPayload,
 } from './components/TicketExplorerModal';
+import { WorkbenchModal } from './components/WorkbenchModal';
 import {
   decryptWorkflowBundle,
   encryptWorkflowBundle,
@@ -42,6 +43,7 @@ import type {
   LocalSkillItem,
   ModulesStatus,
   NodeType,
+  PonytailLevel,
   ProviderDescriptor,
   RedmineStatus,
   RepoStatus,
@@ -119,6 +121,7 @@ export default function App() {
     docsUsingCustomDir: false,
   });
   const [ticketsModalOpen, setTicketsModalOpen] = useState(false);
+  const [workbenchOpen, setWorkbenchOpen] = useState(false);
   const [docsRefreshToken, setDocsRefreshToken] = useState(0);
   const [activeTicketContext, setActiveTicketContext] = useState<{
     ticketId: string;
@@ -172,6 +175,8 @@ export default function App() {
     store.workflows.find((w) => w.id === store.activeWorkflowId) || store.workflows[0];
   const localOnlyMode = Boolean(store.localOnlyMode);
   const autoRedactOutbound = store.autoRedactOutbound !== false;
+  const ponytailLevel: PonytailLevel = store.ponytailLevel ?? 'ultra';
+  const defaultSkillIds = store.defaultSkillIds ?? [];
   const pendingApprovalNodeId =
     activeRun?.status === 'awaiting_approval' ? activeRun.pendingApprovalNodeId || null : null;
   const pendingApprovalLabel = pendingApprovalNodeId
@@ -645,6 +650,8 @@ export default function App() {
           mode,
           localOnly: localOnlyMode,
           autoRedactOutbound,
+          ponytailLevel,
+          defaultSkillIds,
           onUpdate: (snap) => setActiveRun(snap),
           onPacket: (edgeId) =>
             sceneRef.current?.spawnPacket(edgeId, mode === 'dry_run' ? 0x2563eb : 0x059669),
@@ -928,6 +935,50 @@ export default function App() {
     showToast(value ? 'Outbound leak guard enabled' : 'Outbound leak guard paused');
   };
 
+  const handleChangePonytailLevel = (level: PonytailLevel) => {
+    setStore((prev) => ({ ...prev, ponytailLevel: level }));
+    showToast(`Ponytail discipline set to ${level.toUpperCase()}`);
+  };
+
+  const handleToggleDefaultSkill = (skillId: string) => {
+    setStore((prev) => {
+      const current = prev.defaultSkillIds ?? [];
+      const next = current.includes(skillId)
+        ? current.filter((id) => id !== skillId)
+        : [...current, skillId];
+      return { ...prev, defaultSkillIds: next };
+    });
+  };
+
+  const handleHandoffPlan = (targetWorkflowId: string, planMarkdown: string) => {
+    const targetWf = store.workflows.find((w) => w.id === targetWorkflowId) || activeWorkflow;
+    const ticketHeader = activeTicketContext
+      ? `Ticket: #${activeTicketContext.ticketId} (${activeTicketContext.track}) — ${activeTicketContext.title}\n\n`
+      : '';
+    const handoffBrief = [
+      `[Approved Plan Handoff from "${activeWorkflow.name}"]`,
+      `Session Discipline: Ponytail ${ponytailLevel.toUpperCase()}`,
+      '',
+      `${ticketHeader}${planMarkdown}`,
+      '',
+      'Implement or review strictly against the approved plan above. Keep changes minimal.',
+    ].join('\n');
+
+    setStore((prev) => ({
+      ...prev,
+      activeWorkflowId: targetWf.id,
+      workflows: prev.workflows.map((wf) =>
+        wf.id === targetWf.id
+          ? { ...wf, samplePrompt: handoffBrief, updatedAt: new Date().toISOString() }
+          : wf,
+      ),
+    }));
+    setWorkbenchOpen(false);
+    setActiveRun(null);
+    setRunModalOpen(true);
+    showToast(`Plan handed off to "${targetWf.name}"`);
+  };
+
   const handleCreateBackup = async () => {
     const meta = await createServerBackup(store, 'manual');
     if (meta) {
@@ -1079,6 +1130,11 @@ export default function App() {
         onDeleteEdge={handleDeleteEdge}
         onToggleLocalOnly={handleToggleLocalOnly}
         onToggleAutoRedact={handleToggleAutoRedact}
+        ponytailLevel={ponytailLevel}
+        defaultSkillIds={defaultSkillIds}
+        onChangePonytailLevel={handleChangePonytailLevel}
+        onToggleDefaultSkill={handleToggleDefaultSkill}
+        onOpenWorkbench={() => setWorkbenchOpen(true)}
         onRefreshSkills={() => loadSkills(true)}
         onSpawnNodeFromSkill={handleSpawnNodeFromSkill}
         onSelectRun={(run) => setActiveRun(run)}
@@ -1136,6 +1192,7 @@ export default function App() {
         onOpenProviders={() => setDrawer((d) => (d.kind === 'providers' ? { kind: 'none' } : { kind: 'providers' }))}
         onOpenSkills={() => setDrawer((d) => (d.kind === 'skills' ? { kind: 'none' } : { kind: 'skills' }))}
         onOpenTickets={() => setTicketsModalOpen(true)}
+        onOpenWorkbench={() => setWorkbenchOpen(true)}
         onOpenHistory={() => setDrawer((d) => (d.kind === 'history' ? { kind: 'none' } : { kind: 'history' }))}
         onOpenBackups={() => setDrawer((d) => (d.kind === 'backups' ? { kind: 'none' } : { kind: 'backups' }))}
         onUndo={handleUndo}
@@ -1158,6 +1215,27 @@ export default function App() {
         docsRefreshToken={docsRefreshToken}
         onClose={() => setTicketsModalOpen(false)}
         onLoadTicket={handleLoadTicket}
+      />
+
+      <WorkbenchModal
+        open={workbenchOpen}
+        activeTicketContext={activeTicketContext}
+        activeWorkflow={activeWorkflow}
+        workflows={store.workflows}
+        activeRun={activeRun}
+        providers={providers}
+        skills={skills}
+        modulesStatus={modulesStatus}
+        repoStatus={repoStatus}
+        ponytailLevel={ponytailLevel}
+        defaultSkillIds={defaultSkillIds}
+        localOnlyMode={localOnlyMode}
+        autoRedactOutbound={autoRedactOutbound}
+        onClose={() => setWorkbenchOpen(false)}
+        onChangePonytailLevel={handleChangePonytailLevel}
+        onToggleDefaultSkill={handleToggleDefaultSkill}
+        onHandoffPlan={handleHandoffPlan}
+        onDocSaved={() => setDocsRefreshToken((n) => n + 1)}
       />
 
       <GuidedTour

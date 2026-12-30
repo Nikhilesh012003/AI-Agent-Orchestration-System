@@ -96,6 +96,32 @@ export interface TicketDocMeta {
   byteSize: number;
 }
 
+export type PonytailLevel = 'off' | 'lite' | 'full' | 'ultra';
+
+export interface RepoSearchHit {
+  relativePath: string;
+  line: number;
+  snippet: string;
+}
+
+export interface WorkbenchPlanFile {
+  path: string;
+  action: 'modify' | 'create';
+  reason: string;
+  steps: string[];
+}
+
+export interface WorkbenchPlan {
+  summary: string;
+  rootCauseOrGoal: string;
+  files: WorkbenchPlanFile[];
+  verificationSteps: string[];
+  futurePrecautions: string[];
+  markdown: string;
+  redactedCount: number;
+  providerUsed: ProviderId;
+}
+
 export type SkillGroup = 'rule' | 'memory' | 'skill' | 'plugin_skill' | 'builtin';
 
 export interface AntigravityMeta {
@@ -235,6 +261,8 @@ export interface StoreSnapshot {
   runs: WorkflowRun[];
   localOnlyMode?: boolean;
   autoRedactOutbound?: boolean;
+  ponytailLevel?: PonytailLevel;
+  defaultSkillIds?: string[];
 }
 
 export type CameraPreset = 'overview' | 'top' | 'front' | 'focus';
